@@ -8,7 +8,7 @@ import { TransactionType } from '../dao/models/TransactionType'
 import * as categoryRepository from '../dao/service/CategoryDaoService'
 import * as transactionRepository from '../dao/service/TransactionDaoService'
 import * as transactionService from '../service/TransactionService'
-import { calcMonthSums, buildMonthlyDynamicsSeries, type MonthlyDynamicsPoint } from '../utils/MonthlyStats'
+import { averageByCategory, calcMonthSums, buildMonthlyDynamicsSeries, type CategoryMonthAverage, type MonthlyDynamicsPoint } from '../utils/MonthlyStats'
 import CurrentYearDataContext, { useCurrentYearData } from '../context/CurrentYearDataContext'
 import { getAppliedChangesVersion, subscribeToAppliedChanges } from '../changelog/AppliedChangesNotifier'
 import { exchangeQuietly } from '../changelog/ExchangeScheduler'
@@ -1302,8 +1302,48 @@ function DynamicsMonthTick({ x, y, index, series }: Readonly<{
 }
 
 /**
+ * Разбивка среднего за месяц по категориям: иконка, сумма, доля и полоса доли.
+ * Доля считается от показанного среднего, поэтому строки объясняют именно эту цифру.
+ */
+function DynamicsCategoryList({ rows, total, categoryMap, type }: Readonly<{
+  rows: CategoryMonthAverage[]
+  total: number
+  categoryMap: Map<string, Category>
+  type: TransactionType
+}>) {
+  return (
+    <div className="dynamics-average__list">
+      {rows.map(row => {
+        const category = categoryMap.get(row.categoryId)
+        const Icon = (Icons[category?.icon as keyof typeof Icons] as LucideIcon | undefined) ?? Icons.CreditCard
+        const share = total > 0 ? Math.round((row.average / total) * 100) : 0
+        const width = total > 0 ? Math.max((row.average / total) * 100, 2) : 0
+        return (
+          <div key={row.categoryId} className="dynamics-average__row">
+            <div className="dynamics-average__row-head">
+              <div className="dynamics-average__icon">
+                <Icon size={15} />
+              </div>
+              <span className="dynamics-average__name">{category?.title ?? '—'}</span>
+              <span className={`dynamics-average__amount dynamics-average__amount--${type}`}>
+                {formatRubles(row.average)}
+              </span>
+              <span className="dynamics-average__pct">{share === 0 && row.average > 0 ? '<1%' : `${share}%`}</span>
+            </div>
+            <div className="dynamics-average__track">
+              <div className="dynamics-average__fill" style={{ width: `${width}%` }} />
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
  * Помесячная динамика доходов, расходов и прибыли по всей истории операций.
  * Одна метрика за раз (переключатель), столбцы по месяцам с горизонтальной прокруткой.
+ * Под графиком — среднее за видимое окно; для дохода и расхода оно разложено по категориям.
  */
 function MonthlyDynamicsSheet({ categories, onClose }: Readonly<{
   categories: Category[]
@@ -1312,6 +1352,7 @@ function MonthlyDynamicsSheet({ categories, onClose }: Readonly<{
   const scrollRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const [metric, setMetric] = useState<DynamicsMetric>('income')
+  const [transactions, setTransactions] = useState<Transaction[]>([])
   const [series, setSeries] = useState<MonthlyDynamicsPoint[]>([])
   const [loading, setLoading] = useState(true)
   const [containerWidth, setContainerWidth] = useState(0)
@@ -1322,6 +1363,7 @@ function MonthlyDynamicsSheet({ categories, onClose }: Readonly<{
   useEffect(() => {
     setLoading(true)
     transactionRepository.findAll().then(txs => {
+      setTransactions(txs)
       setSeries(buildMonthlyDynamicsSeries(txs, categoryMap))
       setLoading(false)
     })
@@ -1365,14 +1407,15 @@ function MonthlyDynamicsSheet({ categories, onClose }: Readonly<{
 
   // Сводка считается только по месяцам в видимой части графика — иначе за годы среднее размывается.
   const visible = visibleRange ? series.slice(visibleRange.start, visibleRange.end + 1) : series
-  const totals = visible.reduce(
-    (acc, p) => ({ income: acc.income + p.income, expense: acc.expense + p.expense, profit: acc.profit + p.profit }),
-    { income: 0, expense: 0, profit: 0 },
-  )
-  const total = totals[metric]
-  const average = visible.length > 0 ? Math.round(total / visible.length) : 0
-  const totalSign = metric === 'profit' && total < 0 ? '−' : ''
-  const averageSign = metric === 'profit' && average < 0 ? '−' : ''
+  const categoryType = metric === 'income' ? TransactionType.income : TransactionType.expense
+  const categoryRows = metric === 'profit'
+    ? []
+    : averageByCategory(transactions, categoryMap, visible, categoryType)
+  const profitTotal = visible.reduce((sum, point) => sum + point.profit, 0)
+  const average = metric === 'profit'
+    ? (visible.length > 0 ? Math.round(profitTotal / visible.length) : 0)
+    : categoryRows.reduce((sum, row) => sum + row.average, 0)
+  const averageSign = average < 0 ? '−' : ''
   const rangeLabel = visible.length > 0
     ? formatPeriodLabel(visible[0].year, visible[0].month, visible[visible.length - 1].year, visible[visible.length - 1].month)
     : ''
@@ -1383,81 +1426,54 @@ function MonthlyDynamicsSheet({ categories, onClose }: Readonly<{
     [series, metric],
   )
 
-  const renderContent = () => {
-    if (loading) {
-      return (
-        <div className="comparison-sheet__loading">
-          <Icons.Loader2 size={24} className="breakdown-sheet__spinner" />
-        </div>
-      )
-    }
-    if (series.length === 0) {
-      return <div className="breakdown-sheet__empty">Пока нет операций</div>
-    }
-    return (
-      <>
-        <div className="dynamics-summary">
-          {rangeLabel && <span className="dynamics-summary__range">{rangeLabel}</span>}
-          <div className="dynamics-summary__cards">
-            <div className="dynamics-summary__item">
-              <span className="dynamics-summary__label">Всего</span>
-              <span className="dynamics-summary__value">{totalSign}{Math.abs(total).toLocaleString('ru-RU')} ₽</span>
-            </div>
-            <div className="dynamics-summary__item">
-              <span className="dynamics-summary__label">В среднем за месяц</span>
-              <span className="dynamics-summary__value">{averageSign}{Math.abs(average).toLocaleString('ru-RU')} ₽</span>
-            </div>
-          </div>
-        </div>
+  const chart = (
+    <div
+      className="dynamics-chart-scroll"
+      ref={scrollRef}
+      data-scroll="true"
+      onScroll={updateVisibleRange}
+      // Касания графика не всплывают до BottomSheet, иначе его drag-to-close рвет горизонтальную прокрутку.
+      onTouchStart={e => e.stopPropagation()}
+    >
+      {/* Невидимые точки привязки: scroll-snap всегда останавливает прокрутку на границе месяца, без половинчатых столбцов. */}
+      {bandWidth > 0 && series.map((point, i) => (
         <div
-          className="dynamics-chart-scroll"
-          ref={scrollRef}
-          data-scroll="true"
-          onScroll={updateVisibleRange}
-          // Касания графика не всплывают до BottomSheet, иначе его drag-to-close рвёт горизонтальную прокрутку.
-          onTouchStart={e => e.stopPropagation()}
-        >
-          {/* Невидимые точки привязки: scroll-snap всегда останавливает прокрутку на границе месяца, без половинчатых столбцов. */}
-          {bandWidth > 0 && series.map((point, i) => (
-            <div
-              key={`${point.year}-${point.month}`}
-              className="dynamics-chart-snap-point"
-              style={{ left: DYNAMICS_MARGIN_X + i * bandWidth, width: bandWidth }}
-            />
-          ))}
-          <BarChart
-            width={chartWidth}
-            height={240}
-            data={chartData}
-            margin={{ top: 20, right: DYNAMICS_MARGIN_X, left: DYNAMICS_MARGIN_X, bottom: 8 }}
-            barCategoryGap="25%"
-          >
-            <XAxis
-              dataKey={(point: MonthlyDynamicsPoint) => `${point.year}-${point.month}`}
-              interval={0}
-              height={34}
-              tickLine={false}
-              axisLine={{ stroke: '#3a3a3c' }}
-              tick={<DynamicsMonthTick series={series} />}
-            />
-            <ReferenceLine y={0} stroke="#3a3a3c" />
-            <Bar dataKey={metric} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-              <LabelList
-                dataKey={metric}
-                position="top"
-                fontSize={10}
-                fill="#8e8e93"
-                formatter={value => {
-                  const n = Number(value)
-                  return Number.isFinite(n) && n !== 0 ? formatCompactAmount(Math.abs(n)) : ''
-                }}
-              />
-            </Bar>
-          </BarChart>
-        </div>
-      </>
-    )
-  }
+          key={`${point.year}-${point.month}`}
+          className="dynamics-chart-snap-point"
+          style={{ left: DYNAMICS_MARGIN_X + i * bandWidth, width: bandWidth }}
+        />
+      ))}
+      <BarChart
+        width={chartWidth}
+        height={240}
+        data={chartData}
+        margin={{ top: 20, right: DYNAMICS_MARGIN_X, left: DYNAMICS_MARGIN_X, bottom: 8 }}
+        barCategoryGap="25%"
+      >
+        <XAxis
+          dataKey={(point: MonthlyDynamicsPoint) => `${point.year}-${point.month}`}
+          interval={0}
+          height={34}
+          tickLine={false}
+          axisLine={{ stroke: '#3a3a3c' }}
+          tick={<DynamicsMonthTick series={series} />}
+        />
+        <ReferenceLine y={0} stroke="#3a3a3c" />
+        <Bar dataKey={metric} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+          <LabelList
+            dataKey={metric}
+            position="top"
+            fontSize={10}
+            fill="#8e8e93"
+            formatter={value => {
+              const n = Number(value)
+              return Number.isFinite(n) && n !== 0 ? formatCompactAmount(Math.abs(n)) : ''
+            }}
+          />
+        </Bar>
+      </BarChart>
+    </div>
+  )
 
   return (
     <BottomSheet withBackdrop zIndex={102} ariaLabel="Динамика по месяцам" onClose={onClose} scrollableRef={bodyRef} className="dynamics-sheet">
@@ -1476,9 +1492,35 @@ function MonthlyDynamicsSheet({ categories, onClose }: Readonly<{
           </button>
         ))}
       </div>
-      <div className="dynamics-sheet__body" ref={bodyRef} data-scroll="true">
-        {renderContent()}
-      </div>
+      {loading && (
+        <div className="dynamics-sheet__body">
+          <div className="comparison-sheet__loading">
+            <Icons.Loader2 size={24} className="breakdown-sheet__spinner" />
+          </div>
+        </div>
+      )}
+      {!loading && series.length === 0 && (
+        <div className="dynamics-sheet__body">
+          <div className="breakdown-sheet__empty">Пока нет операций</div>
+        </div>
+      )}
+      {!loading && series.length > 0 && (
+        <>
+          {chart}
+          <div className="dynamics-sheet__body" ref={bodyRef} data-scroll="true">
+            <div className="dynamics-average">
+              {rangeLabel && <span className="dynamics-average__range">{rangeLabel}</span>}
+              <div className="dynamics-average__header">
+                <span className="dynamics-average__label">В среднем за месяц</span>
+                <span className="dynamics-average__value">{averageSign}{formatRubles(Math.abs(average))}</span>
+              </div>
+              {metric !== 'profit' && categoryRows.length > 0 && (
+                <DynamicsCategoryList rows={categoryRows} total={average} categoryMap={categoryMap} type={categoryType} />
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </BottomSheet>
   )
 }
