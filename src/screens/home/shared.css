@@ -1,0 +1,92 @@
+.comparison-sheet__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 0;
+  color: #8e8e93;
+}
+
+/* Year Selector */
+.year-selector {
+  display: flex;
+  align-items: center;
+  background: #2c2c2e;
+  border-radius: 10px;
+  padding: 2px 4px;
+}
+
+.year-selector__arrow {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 22px;
+  line-height: 1;
+  padding: 4px 10px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.year-selector__arrow:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.year-selector__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f8fafc;
+  min-width: 38px;
+  text-align: center;
+}
+
+.transaction-item__icon {
+  width: 48px;
+  height: 48px;
+  color: #ffffff;
+  background: #2D7FF9;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Month Selector */
+.month-selector {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #2c2c2e;
+  border-radius: 10px;
+  padding: 6px 10px;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.month-selector__label {
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.month-selector__chevron {
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.breakdown-sheet__spinner {
+  animation: spin 1s linear infinite;
+}
+
+.breakdown-sheet__empty {
+  text-align: center;
+  color: #8e8e93;
+  font-size: 15px;
+  padding: 48px 0;
+}

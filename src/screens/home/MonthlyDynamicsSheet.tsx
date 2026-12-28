@@ -9,6 +9,8 @@ import * as transactionRepository from '../../dao/service/TransactionDaoService'
 import { averageByCategory, buildMonthlyDynamicsSeries, type CategoryMonthAverage, type MonthlyDynamicsPoint } from '../../utils/MonthlyStats'
 import { MONTH_NAMES, formatCompactAmount, formatPeriodLabel, formatRubles } from '../../utils/Format'
 import BottomSheet from '../../components/BottomSheet'
+import './shared.css'
+import './MonthlyDynamicsSheet.css'
 
 /**
  * Метрика помесячной динамики, выбираемая переключателем.

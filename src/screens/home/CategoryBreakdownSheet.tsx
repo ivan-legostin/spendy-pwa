@@ -10,6 +10,8 @@ import { formatAmount, formatDate } from '../../utils/Format'
 import BottomSheet from '../../components/BottomSheet'
 import { MonthSelector } from './MonthPicker'
 import { TransactionDetailSheet } from './TransactionDetailSheet'
+import './shared.css'
+import './CategoryBreakdownSheet.css'
 
 /**
  * Лист разбивки месяца по категориям: donut, легенда и список операций.

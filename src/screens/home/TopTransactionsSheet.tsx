@@ -9,6 +9,8 @@ import { formatAmount, formatDate } from '../../utils/Format'
 import BottomSheet from '../../components/BottomSheet'
 import { YearSelector } from './YearSelector'
 import { TransactionDetailSheet } from './TransactionDetailSheet'
+import './shared.css'
+import './TopTransactionsSheet.css'
 
 /**
  * Лист топ-10 самых крупных трат за год, с фильтром категорий.

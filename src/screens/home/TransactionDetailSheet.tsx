@@ -7,6 +7,8 @@ import { TransactionType } from '../../dao/models/TransactionType'
 import * as transactionService from '../../service/TransactionService'
 import { formatAmount } from '../../utils/Format'
 import BottomSheet, { type BottomSheetHandle } from '../../components/BottomSheet'
+import './shared.css'
+import './TransactionDetailSheet.css'
 
 /**
  * Лист правки операции: сумма, дата, категория и заметка.

@@ -4,6 +4,7 @@ import type { Transaction } from '../../dao/models/Transaction'
 import type { Category } from '../../dao/models/Category'
 import { TransactionType } from '../../dao/models/TransactionType'
 import { formatAmount } from '../../utils/Format'
+import './shared.css'
 
 /**
  * Элемент транзакции в списке операций.

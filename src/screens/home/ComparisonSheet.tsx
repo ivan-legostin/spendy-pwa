@@ -9,6 +9,8 @@ import { formatDelta, formatDeltaPercent, formatRubles } from '../../utils/Forma
 import BottomSheet from '../../components/BottomSheet'
 import { MonthRangeSelector } from './MonthPicker'
 import { YearSelector } from './YearSelector'
+import './shared.css'
+import './ComparisonSheet.css'
 
 /**
  * Итоги периода: доходы, расходы и суммы по категориям.

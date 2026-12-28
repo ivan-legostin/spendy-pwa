@@ -7,6 +7,8 @@ import { calcMonthSums } from '../../utils/MonthlyStats'
 import { MONTH_NAMES, formatCompactAmount, formatMonthRangeLabel } from '../../utils/Format'
 import { useCurrentYearData } from '../../context/CurrentYearDataContext'
 import BottomSheet from '../../components/BottomSheet'
+import './shared.css'
+import './MonthPicker.css'
 
 /**
  * Транзакции за указанный год: текущий год берётся из общих данных, остальные годы догружаются.

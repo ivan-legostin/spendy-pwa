@@ -5,6 +5,7 @@ import BottomSheet from '../../components/BottomSheet'
 import { ComparisonSheet } from './ComparisonSheet'
 import { TopTransactionsSheet } from './TopTransactionsSheet'
 import { MonthlyDynamicsSheet } from './MonthlyDynamicsSheet'
+import './AnalyticsSheet.css'
 
 /**
  * Карточка пункта меню аналитики: иконка, заголовок, подзаголовок.
