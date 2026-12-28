@@ -9,35 +9,23 @@ import * as categoryRepository from '../dao/service/CategoryDaoService'
 import * as transactionRepository from '../dao/service/TransactionDaoService'
 import * as transactionService from '../service/TransactionService'
 import { averageByCategory, calcMonthSums, buildMonthlyDynamicsSeries, type CategoryMonthAverage, type MonthlyDynamicsPoint } from '../utils/MonthlyStats'
+import {
+  MONTH_NAMES,
+  formatAmount,
+  formatCompactAmount,
+  formatDate,
+  formatDelta,
+  formatDeltaPercent,
+  formatMonthRangeLabel,
+  formatPeriodLabel,
+  formatRubles,
+} from '../utils/Format'
 import CurrentYearDataContext, { useCurrentYearData } from '../context/CurrentYearDataContext'
 import { getAppliedChangesVersion, subscribeToAppliedChanges } from '../changelog/AppliedChangesNotifier'
 import { exchangeQuietly } from '../changelog/ExchangeScheduler'
 import { usePullToRefresh } from '../hooks/usePullToRefresh'
 import BottomSheet, { type BottomSheetHandle } from '../components/BottomSheet'
 import './HomeScreen.css'
-
-function formatAmount(amount: number, type: TransactionType): string {
-  const formatted = amount.toLocaleString('ru-RU')
-  return type === TransactionType.expense ? `-${formatted} ₽` : `+${formatted} ₽`
-}
-
-/**
- * Компактное представление суммы для тесных мест (ячейка month-picker).
- * Например: 12 345 → «12к», 1 234 567 → «1,2м».
- */
-function formatCompactAmount(value: number): string {
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace('.', ',')}м`
-  if (value >= 10_000) return `${Math.round(value / 1000)}к`
-  if (value >= 1_000) return `${(value / 1000).toFixed(1).replace('.', ',')}к`
-  return value.toLocaleString('ru-RU')
-}
-
-function formatDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString('ru-RU', {
-    day: 'numeric', month: 'long',
-  })
-}
-
 
 /**
  * Элемент с суммой расходов и доходов.
@@ -71,8 +59,6 @@ function SummaryCard({ income, spent, onExpenseClick, onIncomeClick }: Readonly<
     </div>
   )
 }
-
-const MONTH_NAMES = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек']
 
 /**
  * Транзакции за указанный год: текущий год берётся из общих данных, остальные годы догружаются.
@@ -259,12 +245,6 @@ function MonthRangePickerSheet({ fromMonth, toMonth, sumsYear, maxMonth, onClose
       </div>
     </BottomSheet>
   )
-}
-
-/** Короткая подпись диапазона месяцев, например «Янв — Авг». */
-function formatMonthRangeLabel(fromMonth: number, toMonth: number): string {
-  if (fromMonth === toMonth) return MONTH_NAMES[fromMonth - 1]
-  return `${MONTH_NAMES[fromMonth - 1]} — ${MONTH_NAMES[toMonth - 1]}`
 }
 
 function MonthRangeSelector({ fromMonth, toMonth, sumsYear, maxMonth, onChange }: Readonly<{
@@ -727,23 +707,6 @@ function calcMonthlyAverageStats(txs: Transaction[], categoryMap: Map<string, Ca
   }
 }
 
-function formatPeriodLabel(fromYear: number, fromMonth: number, toYear: number, toMonth: number): string {
-  const from = new Date(fromYear, fromMonth - 1, 1).toLocaleDateString('ru-RU', { month: 'short', year: 'numeric' })
-  if (fromYear === toYear && fromMonth === toMonth) return from
-  const to = new Date(toYear, toMonth - 1, 1).toLocaleDateString('ru-RU', { month: 'short', year: 'numeric' })
-  return `${from} — ${to}`
-}
-
-function formatDelta(a: number, b: number): string {
-  const delta = b - a
-  if (delta === 0) return '—'
-  const sign = delta > 0 ? '+' : '−'
-  const abs = Math.abs(delta).toLocaleString('ru-RU')
-  if (a === 0) return `${sign}${abs} ₽`
-  const pct = Math.round(Math.abs(delta / a) * 100)
-  return `${sign}${abs} ₽ / ${sign}${pct}%`
-}
-
 /**
  * Как окрашивать изменение: «pos» — изменение в желаемую сторону, «neg» — в нежелательную,
  * null — изменения нет.
@@ -754,21 +717,6 @@ function formatDelta(a: number, b: number): string {
 function deltaSign(delta: number, positiveWhenHigher: boolean): 'pos' | 'neg' | null {
   if (delta === 0) return null
   return delta > 0 === positiveWhenHigher ? 'pos' : 'neg'
-}
-
-/**
- * Изменение в процентах от периода А со знаком, например «+18%».
- * Возвращает null, если в периоде А сумма нулевая: считать проценты не от чего.
- */
-function formatDeltaPercent(a: number, b: number): string | null {
-  if (a === 0) return null
-  const delta = b - a
-  const sign = delta > 0 ? '+' : '−'
-  return `${sign}${Math.round(Math.abs(delta / a) * 100)}%`
-}
-
-function formatRubles(value: number): string {
-  return `${value.toLocaleString('ru-RU')} ₽`
 }
 
 /**
