@@ -12,10 +12,16 @@ spendy-pwa/
 │   └── .nojekyll               # Отключает Jekyll на GitHub Pages (нужен для папок с _)
 ├── src/
 │   ├── screens/                # Экраны приложения
+│   │   └── home/               # Листы и виджеты главного экрана
 │   ├── components/             # Переиспользуемые UI-компоненты
-│   ├── models/                 # Типы данных (Transaction, Category, ...)
 │   ├── dao/                    # Слой работы с IndexedDB
+│   │   ├── models/             # Типы данных (Transaction, Category, ...)
 │   │   └── service/            # CRUD-операции по сущностям
+│   ├── service/                # Сценарии изменения транзакций
+│   ├── changelog/              # Обмен журналом изменений через GitHub
+│   ├── context/                # React-контекст данных текущего года
+│   ├── hooks/                  # React-хуки
+│   ├── utils/                  # Форматирование и расчеты без UI
 │   ├── main.tsx                # Точка входа React, провайдеры (BrowserRouter)
 │   ├── App.tsx                 # Корневой компонент: маршруты, баннер обновления PWA
 │   ├── App.css                 # Стили
