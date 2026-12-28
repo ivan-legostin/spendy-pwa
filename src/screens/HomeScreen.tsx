@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { PieChart, Pie, ResponsiveContainer, BarChart, Bar, XAxis, LabelList, ReferenceLine } from 'recharts'
 import * as Icons from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -7,7 +7,6 @@ import type { Category } from '../dao/models/Category'
 import { TransactionType } from '../dao/models/TransactionType'
 import * as categoryRepository from '../dao/service/CategoryDaoService'
 import * as transactionRepository from '../dao/service/TransactionDaoService'
-import * as transactionService from '../service/TransactionService'
 import { averageByCategory, buildMonthlyDynamicsSeries, type CategoryMonthAverage, type MonthlyDynamicsPoint } from '../utils/MonthlyStats'
 import {
   MONTH_NAMES,
@@ -23,9 +22,11 @@ import CurrentYearDataContext from '../context/CurrentYearDataContext'
 import { getAppliedChangesVersion, subscribeToAppliedChanges } from '../changelog/AppliedChangesNotifier'
 import { exchangeQuietly } from '../changelog/ExchangeScheduler'
 import { usePullToRefresh } from '../hooks/usePullToRefresh'
-import BottomSheet, { type BottomSheetHandle } from '../components/BottomSheet'
+import BottomSheet from '../components/BottomSheet'
 import { MonthSelector, MonthRangeSelector } from './home/MonthPicker'
 import { YearSelector } from './home/YearSelector'
+import { TransactionItem } from './home/TransactionItem'
+import { TransactionDetailSheet } from './home/TransactionDetailSheet'
 import './HomeScreen.css'
 
 /**
@@ -60,191 +61,6 @@ function SummaryCard({ income, spent, onExpenseClick, onIncomeClick }: Readonly<
     </div>
   )
 }
-
-/**
- * Элемент транзакции в списке операций.
- *
- * @param transaction модель транзакции из БД.
- * @param category модель категории из БД.
- * @param onClick обработчик нажатия на элемент.
- */
-function TransactionItem({ transaction, category, onClick }: Readonly<{
-  transaction: Transaction
-  category: Category | undefined
-  onClick?: () => void
-}>) {
-  const Icon = (Icons[category?.icon as keyof typeof Icons] as LucideIcon | undefined) ?? Icons.CreditCard
-  const type = category?.type ?? TransactionType.expense
-
-  return (
-    <button
-      type="button"
-      className={`transaction-item${onClick ? ' transaction-item--clickable' : ''}`}
-      onClick={onClick}
-    >
-      <div className="transaction-item__icon">
-        <Icon size={24}/>
-      </div>
-      <div className="transaction-item__info">
-        <span className="transaction-item__title">{category?.title ?? '—'}</span>
-        <span className="transaction-item__category">{transaction.note}</span>
-      </div>
-      <div className="transaction-item__right">
-        <span className={`transaction-item__amount transaction-item__amount--${type}`}>{formatAmount(transaction.amount, type)}</span>
-      </div>
-    </button>
-  )
-}
-
-function EditTransactionSheet({ transaction, categories, onClose, onSave }: Readonly<{
-  transaction: Transaction
-  categories: Category[]
-  onClose: () => void
-  onSave: (tx: Transaction) => void
-}>) {
-  const sheetRef = useRef<BottomSheetHandle>(null)
-  const [amount, setAmount] = useState(String(transaction.amount))
-  const [date, setDate] = useState(new Date(transaction.date).toLocaleDateString('en-CA'))
-  const [categoryId, setCategoryId] = useState(transaction.categoryId)
-  const [note, setNote] = useState(transaction.note)
-
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const updated: Transaction = { ...transaction, amount: Number(amount), date: new Date(date + 'T00:00:00.000Z').getTime(), categoryId, note }
-    await transactionService.save(updated)
-    onSave(updated)
-  }
-
-  return (
-    <>
-      <div aria-hidden="true" className="tx-sheet-overlay tx-sheet-overlay--top" onClick={() => sheetRef.current?.close()} />
-      <BottomSheet ref={sheetRef} withBackdrop zIndex={104} ariaLabel="Редактировать операцию" onClose={onClose} className="edit-tx-sheet">
-      <form className="edit-tx-sheet__form" onSubmit={handleSubmit}>
-        <h2 className="edit-tx-sheet__title">Редактировать</h2>
-        <div className="edit-tx-sheet__field">
-          <label className="edit-tx-sheet__label" htmlFor="edit-amount">Сумма</label>
-          <input
-            id="edit-amount"
-            className="edit-tx-sheet__input"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={amount}
-            onChange={e => setAmount(e.target.value)}
-            required
-          />
-        </div>
-        <div className="edit-tx-sheet__field">
-          <label className="edit-tx-sheet__label" htmlFor="edit-date">Дата</label>
-          <input
-            id="edit-date"
-            className="edit-tx-sheet__input"
-            type="date"
-            value={date}
-            onChange={e => setDate(e.target.value)}
-            required
-          />
-        </div>
-        <div className="edit-tx-sheet__field">
-          <label className="edit-tx-sheet__label" htmlFor="edit-category">Категория</label>
-          <select
-            id="edit-category"
-            className="edit-tx-sheet__input"
-            value={categoryId}
-            onChange={e => setCategoryId(e.target.value)}
-          >
-            {categories.map(cat => (
-              <option key={cat.id} value={cat.id}>{cat.title}</option>
-            ))}
-          </select>
-        </div>
-        <div className="edit-tx-sheet__field">
-          <label className="edit-tx-sheet__label" htmlFor="edit-note">Заметка</label>
-          <input
-            id="edit-note"
-            className="edit-tx-sheet__input"
-            type="text"
-            value={note}
-            onChange={e => setNote(e.target.value)}
-          />
-        </div>
-        <div className="edit-tx-sheet__footer">
-          <button type="button" className="edit-tx-sheet__btn edit-tx-sheet__btn--cancel" onClick={onClose}>
-            Отмена
-          </button>
-          <button type="submit" className="edit-tx-sheet__btn edit-tx-sheet__btn--save">
-            Сохранить
-          </button>
-        </div>
-      </form>
-      </BottomSheet>
-    </>
-  )
-}
-
-function TransactionDetailSheet({ transaction, category, categories, onClose, onDeleted, onUpdated }: Readonly<{
-  transaction: Transaction
-  category: Category | undefined
-  categories: Category[]
-  onClose: () => void
-  onDeleted: (id: string) => void
-  onUpdated: (tx: Transaction) => void
-}>) {
-  const [isEditing, setIsEditing] = useState(false)
-
-  const Icon = (Icons[category?.icon as keyof typeof Icons] as LucideIcon | undefined) ?? Icons.CreditCard
-  const type = category?.type ?? TransactionType.expense
-
-  const handleDelete = async () => {
-    await transactionService.deleteById(transaction.id)
-    onDeleted(transaction.id)
-    onClose()
-  }
-
-  return (
-    <>
-      <BottomSheet withBackdrop zIndex={102} ariaLabel="Детали операции" onClose={onClose} className="tx-detail-sheet">
-        <div className="tx-detail-sheet__content">
-          <div className="tx-detail-sheet__header">
-            <div className="transaction-item__icon">
-              <Icon size={24} />
-            </div>
-            <div className="tx-detail-sheet__header-info">
-              <span className="tx-detail-sheet__category">{category?.title ?? '—'}</span>
-              {transaction.note && (
-                <span className="tx-detail-sheet__note">{transaction.note}</span>
-              )}
-            </div>
-            <span className={`tx-detail-sheet__amount tx-detail-sheet__amount--${type}`}>
-              {formatAmount(transaction.amount, type)}
-            </span>
-          </div>
-          <div className="tx-detail-sheet__actions">
-            <button className="tx-detail-sheet__btn tx-detail-sheet__btn--edit" onClick={() => setIsEditing(true)}>
-              Редактировать
-            </button>
-            <button className="tx-detail-sheet__btn tx-detail-sheet__btn--delete" onClick={handleDelete}>
-              Удалить
-            </button>
-          </div>
-        </div>
-      </BottomSheet>
-      {isEditing && (
-        <EditTransactionSheet
-          transaction={transaction}
-          categories={categories}
-          onClose={() => setIsEditing(false)}
-          onSave={(updated) => {
-            onUpdated(updated)
-            onClose()
-          }}
-        />
-      )}
-    </>
-  )
-}
-
 
 function CategoryBreakdownSheet({ type, categories, onClose, onDeleted, onUpdated }: Readonly<{
   type: TransactionType
