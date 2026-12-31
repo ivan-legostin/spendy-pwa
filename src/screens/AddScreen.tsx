@@ -7,10 +7,11 @@ import * as categoryRepository from '../dao/service/CategoryDaoService'
 import * as transactionRepository from '../dao/service/TransactionDaoService'
 import * as transactionService from '../service/TransactionService'
 import BottomSheet from '../components/BottomSheet'
+import { localDateKey } from '../utils/CalendarDate'
 import './AddScreen.css'
 
 function getTodayStr(): string {
-  return new Date().toISOString().split('T')[0]
+  return localDateKey()
 }
 
 /**

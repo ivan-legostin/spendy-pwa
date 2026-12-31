@@ -22,8 +22,8 @@ export function calcMonthSums(transactions: Transaction[], categoryMap: Map<stri
   const sums = new Map<number, MonthSums>()
   for (const tx of transactions) {
     const date = new Date(tx.date)
-    if (date.getUTCFullYear() !== year) continue
-    const month = date.getUTCMonth() + 1
+    if (date.getFullYear() !== year) continue
+    const month = date.getMonth() + 1
     let entry = sums.get(month)
     if (!entry) {
       entry = { income: 0, expense: 0 }
@@ -75,7 +75,7 @@ export function buildMonthlyDynamicsSeries(
 
   for (const tx of transactions) {
     const date = new Date(tx.date)
-    const ordinal = date.getUTCFullYear() * 12 + date.getUTCMonth()
+    const ordinal = date.getFullYear() * 12 + date.getMonth()
     let entry = sumsByOrdinal.get(ordinal)
     if (!entry) {
       entry = { income: 0, expense: 0 }
@@ -137,7 +137,7 @@ export function averageByCategory(
   const sums = new Map<string, number>()
   for (const tx of transactions) {
     const date = new Date(tx.date)
-    const ordinal = date.getUTCFullYear() * 12 + date.getUTCMonth()
+    const ordinal = date.getFullYear() * 12 + date.getMonth()
     if (!ordinals.has(ordinal)) continue
     const txType = categoryMap.get(tx.categoryId)?.type ?? TransactionType.expense
     if (txType !== type) continue

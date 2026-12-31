@@ -6,6 +6,7 @@ import { TransactionType } from '../dao/models/TransactionType'
 import * as categoryRepository from '../dao/service/CategoryDaoService'
 import * as transactionRepository from '../dao/service/TransactionDaoService'
 import { formatDate } from '../utils/Format'
+import { localDateKey, startOfLocalMonth } from '../utils/CalendarDate'
 import CurrentYearDataContext from '../context/CurrentYearDataContext'
 import { getAppliedChangesVersion, subscribeToAppliedChanges } from '../changelog/AppliedChangesNotifier'
 import { exchangeQuietly } from '../changelog/ExchangeScheduler'
@@ -106,12 +107,9 @@ export default function HomeScreen() {
 
   const categoryMap = new Map(categories.map(c => [c.id, c]))
 
-  // Summary считается за текущий месяц, а список показывает скользящее окно из двух
-  // месяцев — текущего и прошлого, — чтобы в первые дни нового месяца он не был пустым.
-  // Date.UTC сам переносит месяц через границу года: (2026, -1) → декабрь 2025.
-  const currentMonthStart = Date.UTC(currentYear, currentMonth - 1, 1)
-  const previousMonthStart = Date.UTC(currentYear, currentMonth - 2, 1)
-  const nextMonthStart = Date.UTC(currentYear, currentMonth, 1)
+  const currentMonthStart = startOfLocalMonth(currentYear, currentMonth)
+  const previousMonthStart = startOfLocalMonth(currentYear, currentMonth - 1)
+  const nextMonthStart = startOfLocalMonth(currentYear, currentMonth + 1)
 
   const monthTransactions = transactions.filter(tx => tx.date >= currentMonthStart && tx.date < nextMonthStart)
   const listTransactions = transactions.filter(tx => tx.date >= previousMonthStart && tx.date < nextMonthStart)
@@ -131,12 +129,12 @@ export default function HomeScreen() {
 
   const sorted = [...listTransactions].sort((a, b) => b.date - a.date)
 
-  const todayKey = new Date().toLocaleDateString('en-CA')
-  const yesterdayKey = new Date(Date.now() - 86_400_000).toLocaleDateString('en-CA')
+  const todayKey = localDateKey()
+  const yesterdayKey = localDateKey(Date.now() - 86_400_000)
 
   const grouped = new Map<string, Transaction[]>()
   for (const tx of sorted) {
-    const key = new Date(tx.date).toLocaleDateString('en-CA')
+    const key = localDateKey(tx.date)
     if (!grouped.has(key)) grouped.set(key, [])
     grouped.get(key)!.push(tx)
   }

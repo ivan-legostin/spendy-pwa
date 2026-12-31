@@ -1,5 +1,6 @@
 import { Transaction } from '../models/Transaction.ts';
 import { ReadWriteTransaction, getConnection } from '../ConnectionManager.ts';
+import { startOfLocalDay, startOfLocalMonth } from '../../utils/CalendarDate.ts';
 
 /**
  * Получить все транзакции из БД.
@@ -19,8 +20,8 @@ export async function findAll(): Promise<Transaction[]> {
  * @returns promise, завершающийся списком транзакций за месяц.
  */
 export async function findAllByMonth(year: number, month: number): Promise<Transaction[]> {
-  const start = Date.UTC(year, month - 1, 1);
-  const end = Date.UTC(year, month, 1);
+  const start = startOfLocalMonth(year, month);
+  const end = startOfLocalMonth(year, month + 1);
   const range = IDBKeyRange.bound(start, end, false, true);
   const connection = await getConnection();
   return connection.getAllFromIndex('transactions', 'date', range);
@@ -35,8 +36,8 @@ export async function findAllByMonth(year: number, month: number): Promise<Trans
  * @returns promise, завершающийся списком транзакций за день.
  */
 export async function findAllByDay(year: number, month: number, day: number): Promise<Transaction[]> {
-  const start = Date.UTC(year, month - 1, day);
-  const end = Date.UTC(year, month - 1, day + 1);
+  const start = startOfLocalDay(year, month, day);
+  const end = startOfLocalDay(year, month, day + 1);
   const range = IDBKeyRange.bound(start, end, false, true);
   const connection = await getConnection();
   return connection.getAllFromIndex('transactions', 'date', range);
@@ -55,8 +56,8 @@ export async function findAllByPeriod(
   startYear: number, startMonth: number,
   endYear: number, endMonth: number,
 ): Promise<Transaction[]> {
-  const start = Date.UTC(startYear, startMonth - 1, 1);
-  const end = Date.UTC(endYear, endMonth, 1);
+  const start = startOfLocalMonth(startYear, startMonth);
+  const end = startOfLocalMonth(endYear, endMonth + 1);
   const range = IDBKeyRange.bound(start, end, false, true);
   const connection = await getConnection();
   return connection.getAllFromIndex('transactions', 'date', range);

@@ -6,6 +6,7 @@ import type { Category } from '../../dao/models/Category'
 import { TransactionType } from '../../dao/models/TransactionType'
 import * as transactionService from '../../service/TransactionService'
 import { formatAmount } from '../../utils/Format'
+import { localDateKey } from '../../utils/CalendarDate'
 import BottomSheet, { type BottomSheetHandle } from '../../components/BottomSheet'
 import './shared.css'
 import './TransactionDetailSheet.css'
@@ -26,7 +27,7 @@ function EditTransactionSheet({ transaction, categories, onClose, onSave }: Read
 }>) {
   const sheetRef = useRef<BottomSheetHandle>(null)
   const [amount, setAmount] = useState(String(transaction.amount))
-  const [date, setDate] = useState(new Date(transaction.date).toLocaleDateString('en-CA'))
+  const [date, setDate] = useState(localDateKey(transaction.date))
   const [categoryId, setCategoryId] = useState(transaction.categoryId)
   const [note, setNote] = useState(transaction.note)
 
